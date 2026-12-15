@@ -69,3 +69,30 @@ describe('client name', () => {
 		expect(headers['x-sdk-client']).toBe(CLIENT_NAME);
 	});
 });
+
+describe('templates', () => {
+	it('lists templates with page-based Return All', () => {
+		const templateOps = node.description.properties
+			.filter((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('template'))
+			.flatMap((p) => (p.options ?? []) as RoutedOption[]);
+		expect(templateOps.map((o) => o.name)).toEqual(['Get Many']);
+		expect(templateOps[0]?.routing?.request?.url).toBe('/gateway/templates');
+	});
+
+	it('shows Message only for typed text and the template fields only for a template', () => {
+		const send = (name: string) =>
+			node.description.properties.find(
+				(p) => p.name === name && p.displayOptions?.show?.operation?.includes('send'),
+			);
+		expect(send('content')?.default).toBe('text');
+		expect(send('message')?.displayOptions?.show?.content).toEqual(['text']);
+		for (const name of ['templateId', 'variables', 'strictVariables']) {
+			expect(send(name)?.displayOptions?.show?.content, name).toEqual(['template']);
+		}
+	});
+
+	it('offers the template list search', () => {
+		expect(typeof node.methods.listSearch.searchTemplates).toBe('function');
+	});
+});
+

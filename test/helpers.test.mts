@@ -1,4 +1,5 @@
 import { createHmac } from 'crypto';
+import type { IExecuteSingleFunctions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -20,6 +21,7 @@ import {
 	resolveSigningSecret,
 	subscriptionName,
 } from '../nodes/Textbee/shared/subscription';
+import { buildTemplateVariables, templateSendPreSend } from '../nodes/Textbee/shared/template';
 import { isObjectId, stripSecrets } from '../nodes/Textbee/shared/validation';
 
 describe('normalizeBaseUrl', () => {
@@ -366,5 +368,95 @@ describe('bulk messages', () => {
 				scheduledAt: '2026-11-06T09:00:00.000Z',
 			},
 		]);
+	});
+});
+
+describe('buildTemplateVariables', () => {
+	it('maps name and value rows to an object and trims names', () => {
+		expect(
+			buildTemplateVariables([
+				{ name: ' first_name ', value: 'Ana' },
+				{ name: 'order_id', value: 'A-1042' },
+				{ name: 'note' },
+			]),
+		).toEqual({ first_name: 'Ana', order_id: 'A-1042', note: '' });
+	});
+
+	it('returns an empty object for no rows', () => {
+		expect(buildTemplateVariables([])).toEqual({});
+	});
+
+	it('rejects a row without a name, a repeated name, and more than 100 rows', () => {
+		expect(() => buildTemplateVariables([{ name: '  ', value: 'x' }])).toThrow('Variable 1 has no name');
+		expect(() =>
+			buildTemplateVariables([
+				{ name: 'a', value: '1' },
+				{ name: 'a', value: '2' },
+			]),
+		).toThrow('"a" is set more than once');
+		const many = Array.from({ length: 101 }, (_, i) => ({ name: `v${i}`, value: 'x' }));
+		expect(() => buildTemplateVariables(many)).toThrow('at most 100');
+	});
+});
+
+describe('templateSendPreSend', () => {
+	const TEMPLATE_ID = '664a9b8cd0e1f2a3b4c5d6e7';
+
+	function context(parameters: Record<string, unknown>) {
+		return {
+			getNodeParameter: (name: string, fallback?: unknown) =>
+				name in parameters ? parameters[name] : fallback,
+			getNode: () => ({ name: 'textbee' }),
+		} as unknown as IExecuteSingleFunctions;
+	}
+
+	const request = () => ({
+		url: '/gateway/send-sms',
+		body: { message: 'typed text', recipients: ['+15555550123'] },
+	});
+
+	it('leaves a text send unchanged', async () => {
+		const options = await templateSendPreSend.call(context({ content: 'text' }), request());
+		expect(options.body).toEqual({ message: 'typed text', recipients: ['+15555550123'] });
+	});
+
+	it('leaves a send from an older workflow without Content unchanged', async () => {
+		const options = await templateSendPreSend.call(context({}), request());
+		expect(options.body).toEqual({ message: 'typed text', recipients: ['+15555550123'] });
+	});
+
+	it('sends the template in place of message', async () => {
+		const options = await templateSendPreSend.call(
+			context({
+				content: 'template',
+				templateId: { mode: 'list', value: TEMPLATE_ID },
+				variables: { variable: [{ name: 'first_name', value: 'Ana' }] },
+				strictVariables: true,
+			}),
+			request(),
+		);
+		expect(options.body).toEqual({
+			recipients: ['+15555550123'],
+			templateId: TEMPLATE_ID,
+			variables: { first_name: 'Ana' },
+			strictVariables: true,
+		});
+	});
+
+	it('omits variables and strictVariables when unset', async () => {
+		const options = await templateSendPreSend.call(
+			context({ content: 'template', templateId: { mode: 'id', value: TEMPLATE_ID } }),
+			request(),
+		);
+		expect(options.body).toEqual({ recipients: ['+15555550123'], templateId: TEMPLATE_ID });
+	});
+
+	it('rejects a template ID that is not a textbee ID', async () => {
+		await expect(
+			templateSendPreSend.call(
+				context({ content: 'template', templateId: { mode: 'id', value: 'not-an-id' } }),
+				request(),
+			),
+		).rejects.toThrow('"templateId" must be a 24-character textbee ID');
 	});
 });

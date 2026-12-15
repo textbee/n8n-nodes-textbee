@@ -49,6 +49,7 @@ Create a **Textbee API** credential:
 | Resource             | Operations                                                |
 | -------------------- | --------------------------------------------------------- |
 | Message              | Send, Send Bulk, Get Many, Get, Get Batch                 |
+| Template             | Get Many                                                  |
 | Device               | Get Many, Get                                             |
 | Account              | Get (totals for sent and received SMS, devices, API keys) |
 | Webhook Subscription | Create, Get, Get Many, Update, Delete, Get Notifications  |
@@ -97,6 +98,16 @@ If the slot has no active SIM, the message fails with the error code `SIM_SLOT_E
 In **Send Bulk**, each message entry has its own **SIM** field.
 
 A successful response means textbee accepted and queued the message. It is not a delivery confirmation. To follow the status, use **Get Many** with the `smsBatchId` filter, or a **textbee Trigger** on **Message Delivered** and **Message Failed**.
+
+### Send a saved template
+
+1. Save a template in the textbee dashboard. `{{ name }}` in the text is a variable. `{{ name | there }}` uses `there` when the value is empty.
+2. In a **textbee** node with Operation **Send**, set **Content** to **Saved Template**.
+3. Pick the **Template** from the list, or give its ID.
+4. Under **Variables**, add a name and a value for each variable, for example `first_name` and `{{ $json.firstName }}`. A variable with no value gets its default, or becomes empty text.
+5. Turn on **Strict Variables** to refuse the send when a variable without a default has no value. Then nothing is sent, and the error names the variables.
+
+To list your templates and their variable names, use Resource **Template** and Operation **Get Many**. It has **Return All**, **Limit**, and the filters **Search** (part of the name) and **Page**.
 
 ### Reply to incoming SMS
 
