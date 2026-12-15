@@ -69,3 +69,21 @@ describe('client name', () => {
 		expect(headers['x-sdk-client']).toBe(CLIENT_NAME);
 	});
 });
+
+describe('message status filter', () => {
+	it('offers every status the API accepts', () => {
+		const status = node.description.properties
+			.find((p) => p.name === 'filters' && p.displayOptions?.show?.resource?.includes('message'))
+			?.options?.find((o) => 'name' in o && o.name === 'status') as INodeProperties | undefined;
+		expect(((status?.options ?? []) as { value: string }[]).map((o) => o.value).sort()).toEqual([
+			'cancelled',
+			'delivered',
+			'dispatched',
+			'failed',
+			'pending',
+			'received',
+			'sent',
+			'unknown',
+		]);
+	});
+});
