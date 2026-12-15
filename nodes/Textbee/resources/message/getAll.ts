@@ -30,10 +30,22 @@ export const messageGetManyDescription: INodeProperties[] = [
 					properties: {
 						continue:
 							'={{ Boolean($response.body?.meta?.hasMore && $response.body?.meta?.nextCursor) }}',
+						// The request qs replaces the first one, so filters are repeated.
+						// Page is left out: later pages use the cursor.
 						request: {
 							qs: {
-								cursor: '={{ $response.body.meta.nextCursor }}',
+								cursor:
+									'={{ $response.body?.meta?.nextCursor || $parameter.filters?.cursor || undefined }}',
 								limit: 100,
+								contact: '={{ $parameter.filters?.contact || undefined }}',
+								deviceIds: '={{ $parameter.filters?.deviceIds || undefined }}',
+								direction: '={{ $parameter.filters?.direction || undefined }}',
+								from: '={{ $parameter.filters?.from ? new Date($parameter.filters.from).toISOString() : undefined }}',
+								order: '={{ $parameter.filters?.order || undefined }}',
+								search: '={{ $parameter.filters?.search || undefined }}',
+								smsBatchId: '={{ $parameter.filters?.smsBatchId || undefined }}',
+								status: '={{ $parameter.filters?.status || undefined }}',
+								to: '={{ $parameter.filters?.to ? new Date($parameter.filters.to).toISOString() : undefined }}',
 							},
 						},
 					},

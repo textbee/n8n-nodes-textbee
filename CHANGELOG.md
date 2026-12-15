@@ -8,6 +8,10 @@
 - Account has a new Get Usage operation: the plan, its limits, and what is used.
 - Message Get Many has a Contact filter for the thread with one person.
 
+### Fixed
+
+- Message Get Many with Return All keeps its filters on every page. Before, pages after the first dropped them.
+
 ## 1.4.0 (2026-12-15)
 
 - Send can send a saved template. Set **Content** to **Saved Template**, pick the template, and give a value for each variable. **Strict Variables** refuses the send when a variable without a default has no value.

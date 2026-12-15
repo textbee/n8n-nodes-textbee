@@ -216,6 +216,62 @@ describe('resources', () => {
 		expect(evaluate(pagination.properties.continue, { body: { hasMore: false, nextCursor: null } }, filters)).toBe(false);
 	});
 
+	it('keeps the message filters on every Return All page', () => {
+		const returnAll = node.description.properties.find(
+			(p) => p.name === 'returnAll' && p.displayOptions?.show?.resource?.includes('message'),
+		);
+		const pagination = returnAll?.routing?.operations?.pagination as {
+			properties: { request: { qs: Record<string, string | number> } };
+		};
+		const expression = (value: string) => value.replace(/^=\{\{/, '').replace(/\}\}$/, '');
+		const evaluate = (value: string | number, $response: unknown, $parameter: unknown) =>
+			typeof value === 'number'
+				? value
+				: new Function('$response', '$parameter', `return ${expression(value)};`)($response, $parameter);
+		const filters = {
+			filters: {
+				contact: '+15550100123',
+				deviceIds: 'd1',
+				direction: 'received',
+				from: '2026-12-01T00:00:00Z',
+				order: 'asc',
+				page: 2,
+				search: 'code',
+				smsBatchId: 'b1',
+				status: 'received',
+				to: '2026-12-15T00:00:00Z',
+			},
+		};
+		const page2 = { body: { meta: { nextCursor: 'c2', hasMore: true } } };
+		const qs = Object.fromEntries(
+			Object.entries(pagination.properties.request.qs).map(([key, value]) => [
+				key,
+				evaluate(value, page2, filters),
+			]),
+		);
+
+		expect(qs).toEqual({
+			cursor: 'c2',
+			limit: 100,
+			contact: '+15550100123',
+			deviceIds: 'd1',
+			direction: 'received',
+			from: '2026-12-01T00:00:00.000Z',
+			order: 'asc',
+			search: 'code',
+			smsBatchId: 'b1',
+			status: 'received',
+			to: '2026-12-15T00:00:00.000Z',
+		});
+		const sentFilters = filters.filters as Record<string, unknown>;
+		const sendsAsQuery = Object.keys(sentFilters).filter((key) => key !== 'page');
+		expect(Object.keys(qs).sort()).toEqual(['cursor', 'limit', ...sendsAsQuery].sort());
+		const none = pagination.properties.request.qs;
+		expect(evaluate(none.contact, page2, { filters: {} })).toBeUndefined();
+		expect(evaluate(none.from, page2, { filters: {} })).toBeUndefined();
+		expect(evaluate(none.cursor, {}, { filters: {} })).toBeUndefined();
+	});
+
 	it('offers the contact filter on Message Get Many', () => {
 		const filters = node.description.properties.find(
 			(p) => p.name === 'filters' && p.displayOptions?.show?.resource?.includes('message'),
