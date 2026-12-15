@@ -27,6 +27,16 @@ import { isObjectId } from '../Textbee/shared/validation';
 
 const EVENT_OPTIONS = [
 	{
+		name: 'Device Offline',
+		value: 'DEVICE_OFFLINE',
+		description: 'A device stopped sending heartbeats and its offline alert went out',
+	},
+	{
+		name: 'Device Online',
+		value: 'DEVICE_ONLINE',
+		description: 'A device that was offline sends heartbeats again',
+	},
+	{
 		name: 'Message Delivered',
 		value: 'MESSAGE_DELIVERED',
 		description: 'Carrier reports delivery to the recipient handset',
