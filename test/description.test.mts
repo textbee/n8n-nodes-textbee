@@ -44,7 +44,7 @@ describe('node descriptions', () => {
 		for (const operation of operations) {
 			expect(operation.action, operation.name).toBeTruthy();
 			expect(operation.routing?.request?.url, operation.name).toMatch(
-				/^=?\/(gateway|webhooks)(\/|$)/,
+				/^=?\/(gateway|webhooks|billing)(\/|$)/,
 			);
 		}
 	});
@@ -75,8 +75,8 @@ describe('templates', () => {
 		const templateOps = node.description.properties
 			.filter((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('template'))
 			.flatMap((p) => (p.options ?? []) as RoutedOption[]);
-		expect(templateOps.map((o) => o.name)).toEqual(['Get Many']);
-		expect(templateOps[0]?.routing?.request?.url).toBe('/gateway/templates');
+		expect(templateOps.map((o) => o.name)).toEqual(['Create', 'Delete', 'Get Many', 'Update']);
+		expect(templateOps[2]?.routing?.request?.url).toBe('/gateway/templates');
 	});
 
 	it('keeps the start page and the search on every Return All request', () => {
@@ -132,5 +132,94 @@ describe('message status filter', () => {
 			'sent',
 			'unknown',
 		]);
+	});
+});
+
+function opsFor(resource: string): RoutedOption[] {
+	return node.description.properties
+		.filter((p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes(resource))
+		.flatMap((p) => (p.options ?? []) as RoutedOption[]);
+}
+
+function routeOf(resource: string, name: string) {
+	const op = opsFor(resource).find((o) => o.name === name) as
+		| { routing?: { request?: { method?: string; url?: string } } }
+		| undefined;
+	return `${op?.routing?.request?.method} ${op?.routing?.request?.url}`;
+}
+
+describe('resources', () => {
+	it('lists resources and operations in alphabetical order', () => {
+		const resource = node.description.properties.find((p) => p.name === 'resource');
+		const names = ((resource?.options ?? []) as { name: string }[]).map((o) => o.name);
+		expect(names).toEqual([...names].sort());
+		expect(names).toEqual([
+			'Account',
+			'Bulk Job',
+			'Conversation',
+			'Device',
+			'Message',
+			'Template',
+			'Webhook Subscription',
+		]);
+		for (const resource of ['account', 'bulkJob', 'conversation', 'template']) {
+			const ops = opsFor(resource).map((o) => o.name);
+			expect(ops, resource).toEqual([...ops].sort());
+		}
+	});
+
+	it('routes the template writes', () => {
+		expect(routeOf('template', 'Create')).toBe('POST /gateway/templates');
+		expect(routeOf('template', 'Update')).toBe('PATCH =/gateway/templates/{{$parameter.templateId.value}}');
+		expect(routeOf('template', 'Delete')).toBe('DELETE =/gateway/templates/{{$parameter.templateId.value}}');
+	});
+
+	it('routes the conversation operations', () => {
+		expect(routeOf('conversation', 'Get Many')).toBe('GET /gateway/conversations');
+		expect(routeOf('conversation', 'Get Unread Count')).toBe('GET /gateway/conversations/unread-count');
+		expect(routeOf('conversation', 'Mark Read')).toBe('POST /gateway/conversations/read');
+	});
+
+	it('routes the bulk job operations', () => {
+		expect(routeOf('bulkJob', 'Create')).toBe('POST /gateway/bulk-jobs');
+		expect(routeOf('bulkJob', 'Get Many')).toBe('GET /gateway/bulk-jobs');
+		expect(routeOf('bulkJob', 'Get')).toBe('GET =/gateway/bulk-jobs/{{$parameter.jobId}}');
+		for (const action of ['Start', 'Pause', 'Resume', 'Cancel']) {
+			expect(routeOf('bulkJob', action)).toBe(
+				`POST =/gateway/bulk-jobs/{{$parameter.jobId}}/${action.toLowerCase()}`,
+			);
+		}
+	});
+
+	it('routes Account Get Usage', () => {
+		expect(routeOf('account', 'Get Usage')).toBe('GET /billing/usage');
+	});
+
+	it('keeps the conversation filters and follows the cursor on every Return All request', () => {
+		const returnAll = node.description.properties.find(
+			(p) => p.name === 'returnAll' && p.displayOptions?.show?.resource?.includes('conversation'),
+		);
+		const pagination = returnAll?.routing?.operations?.pagination as {
+			properties: { continue: string; request: { qs: Record<string, string> } };
+		};
+		const expression = (value: string) => value.replace(/^=\{\{/, '').replace(/\}\}$/, '');
+		const evaluate = (value: string, $response: unknown, $parameter: unknown) =>
+			new Function('$response', '$parameter', `return ${expression(value)};`)($response, $parameter);
+		const qs = pagination.properties.request.qs;
+		const filters = { filters: { search: '555', deviceIds: 'd1,d2' } };
+
+		expect(evaluate(qs.cursor, {}, filters)).toBeUndefined();
+		expect(evaluate(qs.cursor, { body: { nextCursor: 'c2' } }, filters)).toBe('c2');
+		expect(evaluate(qs.search, {}, filters)).toBe('555');
+		expect(evaluate(qs.deviceIds, {}, filters)).toBe('d1,d2');
+		expect(evaluate(pagination.properties.continue, { body: { hasMore: true, nextCursor: 'c2' } }, filters)).toBe(true);
+		expect(evaluate(pagination.properties.continue, { body: { hasMore: false, nextCursor: null } }, filters)).toBe(false);
+	});
+
+	it('offers the contact filter on Message Get Many', () => {
+		const filters = node.description.properties.find(
+			(p) => p.name === 'filters' && p.displayOptions?.show?.resource?.includes('message'),
+		);
+		expect(filters?.options?.some((o) => 'name' in o && o.name === 'contact')).toBe(true);
 	});
 });

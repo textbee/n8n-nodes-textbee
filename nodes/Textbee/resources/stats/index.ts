@@ -23,6 +23,19 @@ export const statsDescription: INodeProperties[] = [
 				description: 'Get account totals for sent/received SMS, devices, and API keys',
 				routing: statsGetRouting,
 			},
+			{
+				name: 'Get Usage',
+				value: 'getUsage',
+				action: 'Get plan and usage',
+				description:
+					'Get the plan, its limits, and the messages, devices, webhooks and templates used. A limit of -1 means unlimited.',
+				routing: {
+					request: {
+						method: 'GET' as const,
+						url: '/billing/usage',
+					},
+				},
+			},
 		],
 		default: 'get',
 	},

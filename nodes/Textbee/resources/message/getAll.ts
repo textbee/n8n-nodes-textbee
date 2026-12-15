@@ -78,6 +78,20 @@ export const messageGetManyDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'Contact',
+				name: 'contact',
+				type: 'string',
+				default: '',
+				description:
+					'Only the messages with this person, sent and received: a phone number in any common form, or a sender name. Use the contact from Conversation Get Many.',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'contact',
+					},
+				},
+			},
+			{
 				displayName: 'Cursor',
 				name: 'cursor',
 				type: 'string',

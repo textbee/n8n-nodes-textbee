@@ -2,6 +2,7 @@ import {
 	NodeApiError,
 	type IDataObject,
 	type IExecuteFunctions,
+	type IExecuteSingleFunctions,
 	type IHookFunctions,
 	type IHttpRequestMethods,
 	type IHttpRequestOptions,
@@ -14,7 +15,11 @@ import {
 import { normalizeBaseUrl } from './baseUrl';
 
 type TextbeeContext =
-	IHookFunctions | IExecuteFunctions | ILoadOptionsFunctions | IWebhookFunctions;
+	| IHookFunctions
+	| IExecuteFunctions
+	| IExecuteSingleFunctions
+	| ILoadOptionsFunctions
+	| IWebhookFunctions;
 
 export async function textbeeApiRequest(
 	this: TextbeeContext,

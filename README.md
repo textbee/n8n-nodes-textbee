@@ -6,7 +6,7 @@
 
 Official [n8n](https://n8n.io) nodes for [textbee.dev](https://textbee.dev), the open-source SMS gateway. Send and receive SMS in your workflows through your own Android phone.
 
-- **textbee** node: send SMS (one message or bulk), read message history, list devices, manage webhook subscriptions.
+- **textbee** node: send SMS (one message or bulk), run bulk jobs, read message history and conversations, list devices, manage templates and webhook subscriptions, and see plan usage.
 - **textbee Trigger** node: start a workflow when your phone receives an SMS, or when a sent SMS is sent, delivered, or fails.
 
 The textbee node can also be used as a tool by the n8n AI Agent.
@@ -46,13 +46,15 @@ Create a **Textbee API** credential:
 
 ### textbee
 
-| Resource             | Operations                                                |
-| -------------------- | --------------------------------------------------------- |
-| Message              | Send, Send Bulk, Get Many, Get, Get Batch                 |
-| Template             | Get Many                                                  |
-| Device               | Get Many, Get                                             |
-| Account              | Get (totals for sent and received SMS, devices, API keys) |
-| Webhook Subscription | Create, Get, Get Many, Update, Delete, Get Notifications  |
+| Resource             | Operations                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| Account              | Get (totals for sent and received SMS, devices, API keys), Get Usage (plan, limits and usage) |
+| Bulk Job             | Create, Start, Get Many, Get, Pause, Resume, Cancel                                           |
+| Conversation         | Get Many, Get Unread Count, Mark Read                                                         |
+| Device               | Get Many, Get                                                                                 |
+| Message              | Send, Send Bulk, Get Many, Get, Get Batch                                                     |
+| Template             | Create, Update, Delete, Get Many                                                              |
+| Webhook Subscription | Create, Get, Get Many, Update, Delete, Get Notifications                                      |
 
 ### textbee Trigger
 
@@ -108,6 +110,29 @@ A successful response means textbee accepted and queued the message. It is not a
 5. Turn on **Strict Variables** to refuse the send when a variable without a default has no value. Then nothing is sent, and the error names the variables.
 
 To list your templates and their variable names, use Resource **Template** and Operation **Get Many**. It has **Return All**, **Limit**, and the filters **Search** (part of the name) and **Page**.
+
+To save, change or delete templates from a workflow, use **Template** with **Create**, **Update** or **Delete**. Keep the template **Body** field in Fixed mode: in Expression mode, n8n reads `{{ }}` itself. Your plan sets how many templates you can keep.
+
+### Send a bulk job
+
+A bulk job sends one text, or a saved template, to a long list. textbee sends in paced waves, and you can pause, resume or cancel it.
+
+1. Add a **textbee** node with Resource **Bulk Job** and Operation **Create**. In the node settings, turn on **Execute Once**, so one job holds every input item.
+2. Set **Content** to **Message Text** and write the text, for example `Hi {{ name | there }}, your code is {{ code }}`, or pick a **Saved Template**.
+3. Set **Recipients** to an expression that builds the list from your items:
+
+   ```
+   {{ $input.all().map(item => ({ phone: item.json.phone, vars: { name: item.json.name, code: item.json.code } })) }}
+   ```
+
+4. Run it. The output has the job `id`, the `accepted` count, `duplicates`, and each `invalid` row with its reason. Nothing is sent yet. A draft not started in 24 hours is deleted.
+5. Add a second **textbee** node with Operation **Start** and **Bulk Job ID** `{{ $json.id }}`. Each valid recipient counts as one message against your plan.
+
+Use **Get** to follow the counts, and **Pause**, **Resume** or **Cancel** to control the job. Cancelled messages are not sent or counted. Under **Options**, **Strict Variables** makes a recipient with no value for a variable without a default invalid.
+
+### Read conversations
+
+**Conversation Get Many** lists one item per contact, newest first, with the newest message and an `unread` flag. To read the full thread, use **Message Get Many** with the **Contact** filter set to `{{ $json.contact }}`. **Mark Read** marks a conversation read, and **Get Unread Count** counts the unread ones, up to 100.
 
 ### Reply to incoming SMS
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New Bulk Job resource: Create makes a draft with one text or saved template and its recipients, with nothing sent. Start, Get Many, Get, Pause, Resume and Cancel follow and control it.
+- New Conversation resource: Get Many, Get Unread Count and Mark Read.
+- Template can Create, Update and Delete templates, next to Get Many.
+- Account has a new Get Usage operation: the plan, its limits, and what is used.
+- Message Get Many has a Contact filter for the thread with one person.
+
 ## 1.4.0 (2026-12-15)
 
 - Send can send a saved template. Set **Content** to **Saved Template**, pick the template, and give a value for each variable. **Strict Variables** refuses the send when a variable without a default has no value.

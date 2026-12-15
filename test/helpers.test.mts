@@ -1,5 +1,5 @@
 import { createHmac } from 'crypto';
-import type { IExecuteSingleFunctions } from 'n8n-workflow';
+import type { IExecuteSingleFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +7,12 @@ import {
 	buildBulkMessages,
 	splitRecipients,
 } from '../nodes/Textbee/shared/bulk';
+import {
+	InvalidRowsError,
+	bulkJobAddRowsPostReceive,
+	bulkJobCreatePreSend,
+	parseBulkJobRows,
+} from '../nodes/Textbee/shared/bulkJob';
 import { simSlotExpressionBody } from '../nodes/Textbee/shared/descriptions';
 import { baseUrlExpression, normalizeBaseUrl } from '../nodes/Textbee/shared/baseUrl';
 import {
@@ -470,5 +476,115 @@ describe('templateSendPreSend', () => {
 				request(),
 			),
 		).rejects.toThrow('"templateId" must be a 24-character textbee ID');
+	});
+});
+
+describe('parseBulkJobRows', () => {
+	it('reads an array or a JSON string and sends var values as text', () => {
+		const rows = parseBulkJobRows([
+			{ phone: '+15555550123', vars: { name: 'Ana', visits: 3, vip: true, empty: null } },
+			{ phone: 15555550124 },
+		]);
+		expect(rows).toEqual([
+			{ phone: '+15555550123', vars: { name: 'Ana', visits: '3', vip: 'true' } },
+			{ phone: '15555550124' },
+		]);
+		expect(parseBulkJobRows('[{"phone":"+15555550123"}]')).toEqual([{ phone: '+15555550123' }]);
+	});
+
+	it.each([
+		['not json', 'not valid JSON'],
+		['{}', 'must be a JSON array'],
+		['[]', 'is empty'],
+		['[1]', 'Recipient 1 is not an object'],
+		['[{"vars":{}}]', 'Recipient 1 has no phone'],
+		['[{"phone":"1","vars":[1]}]', 'vars must be an object'],
+	])('refuses %j', (input, message) => {
+		expect(() => parseBulkJobRows(input)).toThrow(InvalidRowsError);
+		expect(() => parseBulkJobRows(input)).toThrow(message);
+	});
+});
+
+describe('bulk job create', () => {
+	const JOB_ID = '664a9b8cd0e1f2a3b4c5d6e7';
+	const TEMPLATE_ID = '774a9b8cd0e1f2a3b4c5d6e7';
+
+	function context(parameters: Record<string, unknown>, http?: (options: IHttpRequestOptions) => unknown) {
+		const calls: IHttpRequestOptions[] = [];
+		const ctx = {
+			getNodeParameter: (name: string, fallback?: unknown) =>
+				name in parameters ? parameters[name] : fallback,
+			getNode: () => ({ name: 'textbee' }),
+			getCredentials: async () => ({ apiKey: 'k', baseUrl: 'https://api.textbee.dev' }),
+			helpers: {
+				httpRequestWithAuthentication: async (_name: string, options: IHttpRequestOptions) => {
+					calls.push(options);
+					return http ? http(options) : {};
+				},
+			},
+		} as unknown as IExecuteSingleFunctions;
+		return { ctx, calls };
+	}
+
+	it('sends the template id in place of the text', async () => {
+		const { ctx } = context({
+			content: 'template',
+			templateId: { mode: 'list', value: TEMPLATE_ID },
+			rows: [{ phone: '+15555550123' }],
+		});
+		const options = await bulkJobCreatePreSend.call(ctx, {
+			url: '/gateway/bulk-jobs',
+			body: { strictVariables: true },
+		});
+		expect(options.body).toEqual({ templateId: TEMPLATE_ID, strictVariables: true });
+	});
+
+	it('refuses a bad recipient list before the draft is made', async () => {
+		const { ctx } = context({ content: 'text', rows: '[]' });
+		await expect(bulkJobCreatePreSend.call(ctx, { url: '/gateway/bulk-jobs', body: {} })).rejects.toThrow(
+			'Recipients is empty',
+		);
+	});
+
+	it('adds the rows 5,000 per call and sums the counts', async () => {
+		const rows = Array.from({ length: 5001 }, (_, i) => ({ phone: `+1555555${String(i).padStart(4, '0')}` }));
+		let call = 0;
+		const { ctx, calls } = context({ rows }, () => {
+			call++;
+			return call === 1
+				? { accepted: 4999, duplicates: 1, invalid: [], totalRows: 5000 }
+				: { accepted: 0, duplicates: 0, invalid: [{ index: 0, reason: 'Not a phone number' }], totalRows: 5001 };
+		});
+
+		const out = await bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]);
+
+		expect(calls).toHaveLength(2);
+		expect(calls[0]?.url).toBe(`/gateway/bulk-jobs/${JOB_ID}/rows`);
+		expect(calls[0]?.baseURL).toBe('https://api.textbee.dev/api/v1');
+		expect((calls[0]?.body as { rows: unknown[] }).rows).toHaveLength(5000);
+		expect((calls[1]?.body as { rows: unknown[] }).rows).toHaveLength(1);
+		expect(out[0]?.json).toEqual({
+			id: JOB_ID,
+			status: 'draft',
+			accepted: 4999,
+			duplicates: 1,
+			invalid: [{ index: 5000, reason: 'Not a phone number' }],
+			totalRows: 5001,
+		});
+	});
+
+	it('cancels the draft when adding rows fails', async () => {
+		const { ctx, calls } = context({ rows: [{ phone: '+15555550123' }] }, (options) => {
+			if (String(options.url).endsWith('/rows')) throw new Error('limit reached');
+			return { data: { id: JOB_ID, status: 'cancelled' } };
+		});
+
+		await expect(
+			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
+		).rejects.toThrow();
+		expect(calls.map((c) => c.url)).toEqual([
+			`/gateway/bulk-jobs/${JOB_ID}/rows`,
+			`/gateway/bulk-jobs/${JOB_ID}/cancel`,
+		]);
 	});
 });
