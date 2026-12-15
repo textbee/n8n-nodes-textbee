@@ -87,7 +87,7 @@ export const bulkJobCreateDescription: INodeProperties[] = [
 		default: '[\n  { "phone": "+15555550123", "vars": { "name": "Ana" } }\n]',
 		required: true,
 		description:
-			'A JSON array of { "phone", "vars" }, 1 to 5,000,000 recipients. vars holds the values for the variables in the text, by name. Build it from earlier items with an expression; the README has an example.',
+			'A JSON array of { "phone", "vars" }, up to the bulk limit of your plan, and never more than 100,000. vars holds the values for the variables in the text, by name. Build it from earlier items with an expression; the README has an example.',
 		displayOptions: {
 			show: showOnlyForBulkJobCreate,
 		},

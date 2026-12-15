@@ -10,7 +10,8 @@ import { textbeeApiRequest, toNodeApiError } from './transport';
 import { isObjectId } from './validation';
 
 export const MAX_ROWS_PER_CALL = 5000;
-export const MAX_ROW_CALLS = 1000;
+/** The most rows a job holds on any plan. The plan's bulk limit may be lower. */
+export const MAX_JOB_ROWS = 100_000;
 
 export type BulkJobRow = { phone: string; vars?: Record<string, string> };
 
@@ -37,9 +38,9 @@ export function parseBulkJobRows(raw: unknown): BulkJobRow[] {
 		throw new InvalidRowsError('Recipients must be a JSON array of { "phone", "vars" } objects');
 	}
 	if (value.length === 0) throw new InvalidRowsError('Recipients is empty');
-	if (value.length > MAX_ROWS_PER_CALL * MAX_ROW_CALLS) {
+	if (value.length > MAX_JOB_ROWS) {
 		throw new InvalidRowsError(
-			`A bulk job holds at most ${(MAX_ROWS_PER_CALL * MAX_ROW_CALLS).toLocaleString('en-US')} recipients`,
+			`A bulk job holds at most ${MAX_JOB_ROWS.toLocaleString('en-US')} recipients`,
 		);
 	}
 	return value.map((entry, index) => {

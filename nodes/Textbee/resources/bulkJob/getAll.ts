@@ -95,9 +95,11 @@ export const bulkJobGetManyDescription: INodeProperties[] = [
 				type: 'number',
 				typeOptions: {
 					minValue: 1,
+					maxValue: 10000,
 				},
 				default: 1,
-				description: 'Page to return, from 1. With Return All, the page to start from.',
+				description:
+					'Page to return, from 1. With Return All, the page to start from. A page above 10,000 gets a 400.',
 				routing: {
 					send: {
 						type: 'query',

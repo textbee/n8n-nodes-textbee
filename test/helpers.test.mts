@@ -492,6 +492,11 @@ describe('parseBulkJobRows', () => {
 		expect(parseBulkJobRows('[{"phone":"+15555550123"}]')).toEqual([{ phone: '+15555550123' }]);
 	});
 
+	it('refuses more than 100,000 recipients', () => {
+		const rows = Array.from({ length: 100_001 }, () => ({ phone: '+15555550123' }));
+		expect(() => parseBulkJobRows(rows)).toThrow('at most 100,000 recipients');
+	});
+
 	it.each([
 		['not json', 'not valid JSON'],
 		['{}', 'must be a JSON array'],

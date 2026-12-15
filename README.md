@@ -125,6 +125,8 @@ A bulk job sends one text, or a saved template, to a long list. textbee sends in
    {{ $input.all().map(item => ({ phone: item.json.phone, vars: { name: item.json.name, code: item.json.code } })) }}
    ```
 
+   A job holds at most the bulk limit of your plan, and never more than 100,000 recipients.
+
 4. Run it. The output has the job `id`, the `accepted` count, `duplicates`, and each `invalid` row with its reason. Nothing is sent yet. A draft not started in 24 hours is deleted.
 5. Add a second **textbee** node with Operation **Start** and **Bulk Job ID** `{{ $json.id }}`. Each valid recipient counts as one message against your plan.
 
