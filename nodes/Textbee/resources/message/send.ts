@@ -2,7 +2,12 @@ import type { INodeProperties } from 'n8n-workflow';
 
 import { templateSendPreSend } from '../../shared/template';
 import { requireObjectIds } from '../../shared/validation';
-import { deviceIdProperty, simSlotExpressionBody, unwrapDataPostReceive } from '../../shared/descriptions';
+import {
+	deviceIdProperty,
+	simSlotExpressionBody,
+	templateIdProperty,
+	unwrapDataPostReceive,
+} from '../../shared/descriptions';
 
 const showOnlyForMessageSend = {
 	operation: ['send'],
@@ -56,11 +61,7 @@ export const messageSendDescription: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Template',
-		name: 'templateId',
-		type: 'resourceLocator',
-		default: { mode: 'list', value: '' },
-		required: true,
+		...templateIdProperty,
 		description:
 			'Template to send. textbee fills in its variables and sends the result. The template counts one use when the send is accepted.',
 		displayOptions: {
@@ -69,33 +70,6 @@ export const messageSendDescription: INodeProperties[] = [
 				content: ['template'],
 			},
 		},
-		modes: [
-			{
-				displayName: 'From List',
-				name: 'list',
-				type: 'list',
-				placeholder: 'Select a template…',
-				typeOptions: {
-					searchListMethod: 'searchTemplates',
-					searchable: true,
-				},
-			},
-			{
-				displayName: 'ID',
-				name: 'id',
-				type: 'string',
-				placeholder: '664a9b8cd0e1f2a3b4c5d6e7',
-				validation: [
-					{
-						type: 'regex',
-						properties: {
-							regex: '^[a-fA-F0-9]{24}$',
-							errorMessage: 'Not a valid textbee template ID',
-						},
-					},
-				],
-			},
-		],
 	},
 	{
 		displayName: 'Variables',

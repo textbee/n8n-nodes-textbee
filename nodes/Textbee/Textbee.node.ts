@@ -2,6 +2,8 @@ import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from '
 
 import { searchDevices } from './listSearch/searchDevices';
 import { searchTemplates } from './listSearch/searchTemplates';
+import { bulkJobDescription } from './resources/bulkJob';
+import { conversationDescription } from './resources/conversation';
 import { deviceDescription } from './resources/device';
 import { messageDescription } from './resources/message';
 import { statsDescription } from './resources/stats';
@@ -49,6 +51,14 @@ export class Textbee implements INodeType {
 						value: 'account',
 					},
 					{
+						name: 'Bulk Job',
+						value: 'bulkJob',
+					},
+					{
+						name: 'Conversation',
+						value: 'conversation',
+					},
+					{
 						name: 'Device',
 						value: 'device',
 					},
@@ -68,6 +78,8 @@ export class Textbee implements INodeType {
 				default: 'message',
 			},
 			...messageDescription,
+			...bulkJobDescription,
+			...conversationDescription,
 			...deviceDescription,
 			...statsDescription,
 			...templateDescription,
