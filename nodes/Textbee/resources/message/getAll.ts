@@ -198,6 +198,7 @@ export const messageGetManyDescription: INodeProperties[] = [
 				name: 'status',
 				type: 'options',
 				options: [
+					{ name: 'Cancelled', value: 'cancelled' },
 					{ name: 'Delivered', value: 'delivered' },
 					{ name: 'Dispatched', value: 'dispatched' },
 					{ name: 'Failed', value: 'failed' },

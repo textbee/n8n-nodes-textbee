@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The textbee Trigger, Create Webhook and Get Notifications support the `DEVICE_OFFLINE` and `DEVICE_ONLINE` events. textbee sends them when a device stops sending heartbeats and when it sends them again.
+- Message Get Many can filter on the `cancelled` status.
+
 ## 1.3.0 (2026-11-15)
 
 - Requests to the textbee API name the node and its version.
