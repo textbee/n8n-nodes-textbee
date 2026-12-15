@@ -9,6 +9,8 @@ const showOnlyForWebhookCreate = {
 };
 
 const eventOptions = [
+	{ name: 'Device Offline', value: 'DEVICE_OFFLINE' },
+	{ name: 'Device Online', value: 'DEVICE_ONLINE' },
 	{ name: 'Message Delivered', value: 'MESSAGE_DELIVERED' },
 	{ name: 'Message Failed', value: 'MESSAGE_FAILED' },
 	{ name: 'Message Received', value: 'MESSAGE_RECEIVED' },

@@ -5,6 +5,8 @@
 - Send can send a saved template. Set **Content** to **Saved Template**, pick the template, and give a value for each variable. **Strict Variables** refuses the send when a variable without a default has no value.
 - New Template resource with a Get Many operation: list your saved templates with Return All, Limit, Search and Page.
 - Send works as before when **Content** is **Message Text**, the default.
+- The textbee Trigger, Create Webhook and Get Notifications support the `DEVICE_OFFLINE` and `DEVICE_ONLINE` events. textbee sends them when a device stops sending heartbeats and when it sends them again.
+- Message Get Many can filter on the `cancelled` status.
 
 ## 1.3.0 (2026-11-15)
 

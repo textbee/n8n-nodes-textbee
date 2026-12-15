@@ -56,7 +56,7 @@ Create a **Textbee API** credential:
 
 ### textbee Trigger
 
-Starts a workflow on these events: `MESSAGE_RECEIVED`, `MESSAGE_SENT`, `MESSAGE_DELIVERED`, `MESSAGE_FAILED`, `UNKNOWN_STATE`.
+Starts a workflow on these events: `MESSAGE_RECEIVED`, `MESSAGE_SENT`, `MESSAGE_DELIVERED`, `MESSAGE_FAILED`, `UNKNOWN_STATE`, `DEVICE_OFFLINE`, `DEVICE_ONLINE`. The two device events have their own payload with `deviceId`, `deviceName`, `lastHeartbeat`, `offlineSince` and `occurredAt`, and no message fields.
 
 No setup in the textbee dashboard is needed. When you publish the workflow, the trigger creates a webhook subscription in textbee that points at the n8n production webhook URL. When you unpublish it, the trigger deletes the subscription. If the URL, the events, or the signing secret change, the trigger updates the existing subscription instead of creating a new one. If events stop arriving, publish the workflow again.
 
