@@ -1,9 +1,11 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 
 import { searchDevices } from './listSearch/searchDevices';
+import { searchTemplates } from './listSearch/searchTemplates';
 import { deviceDescription } from './resources/device';
 import { messageDescription } from './resources/message';
 import { statsDescription } from './resources/stats';
+import { templateDescription } from './resources/template';
 import { webhookDescription } from './resources/webhook';
 import { baseUrlExpression } from './shared/baseUrl';
 
@@ -43,6 +45,10 @@ export class Textbee implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'Account',
+						value: 'account',
+					},
+					{
 						name: 'Device',
 						value: 'device',
 					},
@@ -51,8 +57,8 @@ export class Textbee implements INodeType {
 						value: 'message',
 					},
 					{
-						name: 'Account',
-						value: 'account',
+						name: 'Template',
+						value: 'template',
 					},
 					{
 						name: 'Webhook Subscription',
@@ -64,6 +70,7 @@ export class Textbee implements INodeType {
 			...messageDescription,
 			...deviceDescription,
 			...statsDescription,
+			...templateDescription,
 			...webhookDescription,
 		],
 	};
@@ -71,6 +78,7 @@ export class Textbee implements INodeType {
 	methods = {
 		listSearch: {
 			searchDevices,
+			searchTemplates,
 		},
 	};
 }
