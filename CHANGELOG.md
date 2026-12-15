@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-15)
 
 - Send can send a saved template. Set **Content** to **Saved Template**, pick the template, and give a value for each variable. **Strict Variables** refuses the send when a variable without a default has no value.
 - New Template resource with a Get Many operation: list your saved templates with Return All, Limit, Search and Page.
