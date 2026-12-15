@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-15)
 
 - New Bulk Job resource: Create makes a draft with one text or saved template and its recipients, with nothing sent. Start, Get Many, Get, Pause, Resume and Cancel follow and control it.
 - New Conversation resource: Get Many, Get Unread Count and Mark Read.
