@@ -30,10 +30,13 @@ export const templateGetManyDescription: INodeProperties[] = [
 					properties: {
 						continue:
 							'={{ Number($response.body?.meta?.page ?? 0) < Number($response.body?.meta?.totalPages ?? 0) }}',
+						// Resolved before the first request too, when $response has no body yet.
+						// Search is repeated so no page loses the filter.
 						request: {
 							qs: {
-								page: '={{ Number($response.body.meta.page) + 1 }}',
+								page: '={{ $response.body?.meta?.page ? Number($response.body.meta.page) + 1 : Number($parameter.filters?.page || 1) }}',
 								limit: 100,
+								search: '={{ $parameter.filters?.search || undefined }}',
 							},
 						},
 					},

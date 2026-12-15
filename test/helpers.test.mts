@@ -382,6 +382,18 @@ describe('buildTemplateVariables', () => {
 		).toEqual({ first_name: 'Ana', order_id: 'A-1042', note: '' });
 	});
 
+	it('keeps a variable named __proto__ and rejects it twice', () => {
+		expect(Object.keys(buildTemplateVariables([{ name: '__proto__', value: 'Ana' }]))).toEqual([
+			'__proto__',
+		]);
+		expect(() =>
+			buildTemplateVariables([
+				{ name: '__proto__', value: '1' },
+				{ name: '__proto__', value: '2' },
+			]),
+		).toThrow('set more than once');
+	});
+
 	it('returns an empty object for no rows', () => {
 		expect(buildTemplateVariables([])).toEqual({});
 	});

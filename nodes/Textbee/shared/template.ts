@@ -18,7 +18,8 @@ export const MAX_TEMPLATE_VARIABLES = 100;
 export function buildTemplateVariables(
 	entries: TemplateVariableInput[],
 ): Record<string, string | number | boolean | null> {
-	const variables: Record<string, string | number | boolean | null> = {};
+	// No prototype, so a variable named __proto__ is kept as a variable.
+	const variables: Record<string, string | number | boolean | null> = Object.create(null);
 	for (const [index, entry] of entries.entries()) {
 		const name = String(entry.name ?? '').trim();
 		if (!name) {

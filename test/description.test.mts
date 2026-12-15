@@ -79,6 +79,27 @@ describe('templates', () => {
 		expect(templateOps[0]?.routing?.request?.url).toBe('/gateway/templates');
 	});
 
+	it('keeps the start page and the search on every Return All request', () => {
+		const returnAll = node.description.properties.find(
+			(p) => p.name === 'returnAll' && p.displayOptions?.show?.resource?.includes('template'),
+		);
+		const qs = (
+			returnAll?.routing?.operations?.pagination as {
+				properties: { request: { qs: Record<string, string> } };
+			}
+		).properties.request.qs;
+		const expression = (value: string) => value.replace(/^=\{\{/, '').replace(/\}\}$/, '');
+		const evaluate = (value: string, $response: unknown, $parameter: unknown) =>
+			new Function('$response', '$parameter', `return ${expression(value)};`)($response, $parameter);
+
+		const filters = { filters: { page: 3, search: 'invoice' } };
+		expect(evaluate(qs.page, {}, filters)).toBe(3);
+		expect(evaluate(qs.page, { body: { meta: { page: 3 } } }, filters)).toBe(4);
+		expect(evaluate(qs.page, {}, { filters: {} })).toBe(1);
+		expect(evaluate(qs.search, {}, filters)).toBe('invoice');
+		expect(evaluate(qs.search, {}, { filters: {} })).toBeUndefined();
+	});
+
 	it('shows Message only for typed text and the template fields only for a template', () => {
 		const send = (name: string) =>
 			node.description.properties.find(
