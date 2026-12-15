@@ -123,13 +123,13 @@ export async function bulkJobAddRowsPostReceive(
 	if (!isObjectId(id)) {
 		throw new NodeOperationError(this.getNode(), 'textbee did not return the bulk job id');
 	}
-	const rows = parseBulkJobRows(this.getNodeParameter('rows', '[]'));
-
 	let accepted = 0;
 	let duplicates = 0;
 	let totalRows = 0;
 	const invalid: Array<{ index: number; reason: string }> = [];
 	try {
+		// Read again here; an expression that fails now must still cancel the draft.
+		const rows = parseBulkJobRows(this.getNodeParameter('rows', '[]'));
 		for (let start = 0; start < rows.length; start += MAX_ROWS_PER_CALL) {
 			const result = (await textbeeApiRequest.call(this, 'POST', `/gateway/bulk-jobs/${id}/rows`, {
 				rows: rows.slice(start, start + MAX_ROWS_PER_CALL),
@@ -145,6 +145,9 @@ export async function bulkJobAddRowsPostReceive(
 		await textbeeApiRequest
 			.call(this, 'POST', `/gateway/bulk-jobs/${id}/cancel`)
 			.catch(() => undefined);
+		if (error instanceof InvalidRowsError) {
+			throw new NodeOperationError(this.getNode(), error.message);
+		}
 		throw toNodeApiError(this.getNode(), error);
 	}
 

@@ -578,6 +578,29 @@ describe('bulk job create', () => {
 		});
 	});
 
+	it('cancels the draft when Recipients fails to read again', async () => {
+		const { ctx, calls } = context({ rows: 'not json' }, () => ({
+			data: { id: JOB_ID, status: 'cancelled' },
+		}));
+
+		await expect(
+			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
+		).rejects.toThrow('Recipients is not valid JSON');
+		expect(calls.map((c) => c.url)).toEqual([`/gateway/bulk-jobs/${JOB_ID}/cancel`]);
+	});
+
+	it('cancels the draft when the Recipients expression throws', async () => {
+		const { ctx, calls } = context({}, () => ({ data: { id: JOB_ID, status: 'cancelled' } }));
+		(ctx as unknown as { getNodeParameter: () => never }).getNodeParameter = () => {
+			throw new Error('expression failed');
+		};
+
+		await expect(
+			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
+		).rejects.toThrow();
+		expect(calls.map((c) => c.url)).toEqual([`/gateway/bulk-jobs/${JOB_ID}/cancel`]);
+	});
+
 	it('cancels the draft when adding rows fails', async () => {
 		const { ctx, calls } = context({ rows: [{ phone: '+15555550123' }] }, (options) => {
 			if (String(options.url).endsWith('/rows')) throw new Error('limit reached');
