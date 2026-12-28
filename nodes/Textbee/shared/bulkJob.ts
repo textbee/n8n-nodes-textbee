@@ -6,12 +6,10 @@ import {
 	type INodeExecutionData,
 } from 'n8n-workflow';
 
-import { textbeeApiRequest, toNodeApiError } from './transport';
 import { isObjectId } from './validation';
 
+/** The most rows the API takes in one call. */
 export const MAX_ROWS_PER_CALL = 5000;
-/** The most rows a job holds on any plan. The plan's bulk limit may be lower. */
-export const MAX_JOB_ROWS = 100_000;
 
 export type BulkJobRow = { phone: string; vars?: Record<string, string> };
 
@@ -38,9 +36,9 @@ export function parseBulkJobRows(raw: unknown): BulkJobRow[] {
 		throw new InvalidRowsError('Recipients must be a JSON array of { "phone", "vars" } objects');
 	}
 	if (value.length === 0) throw new InvalidRowsError('Recipients is empty');
-	if (value.length > MAX_JOB_ROWS) {
+	if (value.length > MAX_ROWS_PER_CALL) {
 		throw new InvalidRowsError(
-			`A bulk job holds at most ${MAX_JOB_ROWS.toLocaleString('en-US')} recipients`,
+			`Recipients holds at most ${MAX_ROWS_PER_CALL.toLocaleString('en-US')} entries per run. Split a longer list and add the parts one after the other with Loop Over Items.`,
 		);
 	}
 	return value.map((entry, index) => {
@@ -80,13 +78,6 @@ export async function bulkJobCreatePreSend(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	// Checked here, before the draft exists, so a bad list creates nothing.
-	try {
-		parseBulkJobRows(this.getNodeParameter('rows', '[]'));
-	} catch (error) {
-		throw new NodeOperationError(this.getNode(), (error as Error).message);
-	}
-
 	const body = { ...((requestOptions.body ?? {}) as IDataObject) };
 	if (this.getNodeParameter('content', 'text') === 'template') {
 		const templateId = locatorValue(this.getNodeParameter('templateId', ''));
@@ -103,53 +94,24 @@ export async function bulkJobCreatePreSend(
 	return requestOptions;
 }
 
-type RowsResult = {
-	accepted?: number;
-	duplicates?: number;
-	invalid?: Array<{ index: number; reason: string }>;
-	totalRows?: number;
-};
+/** preSend for Bulk Job Add Rows: the recipients as the request body. */
+export async function bulkJobAddRowsPreSend(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	try {
+		requestOptions.body = { rows: parseBulkJobRows(this.getNodeParameter('rows', '[]')) };
+	} catch (error) {
+		throw new NodeOperationError(this.getNode(), (error as Error).message);
+	}
+	return requestOptions;
+}
 
-/**
- * postReceive for Bulk Job Create: add the recipients to the new draft, 5,000
- * per call. When a call fails, the draft is cancelled so nothing is left over.
- */
+/** postReceive for Bulk Job Add Rows: put the job id on the output, so Start can use it. */
 export async function bulkJobAddRowsPostReceive(
 	this: IExecuteSingleFunctions,
 	items: INodeExecutionData[],
 ): Promise<INodeExecutionData[]> {
-	const job = (items[0]?.json ?? {}) as IDataObject;
-	const id = String(job.id ?? '');
-	if (!isObjectId(id)) {
-		throw new NodeOperationError(this.getNode(), 'textbee did not return the bulk job id');
-	}
-	let accepted = 0;
-	let duplicates = 0;
-	let totalRows = 0;
-	const invalid: Array<{ index: number; reason: string }> = [];
-	try {
-		// Read again here; an expression that fails now must still cancel the draft.
-		const rows = parseBulkJobRows(this.getNodeParameter('rows', '[]'));
-		for (let start = 0; start < rows.length; start += MAX_ROWS_PER_CALL) {
-			const result = (await textbeeApiRequest.call(this, 'POST', `/gateway/bulk-jobs/${id}/rows`, {
-				rows: rows.slice(start, start + MAX_ROWS_PER_CALL),
-			})) as RowsResult;
-			accepted += Number(result.accepted ?? 0);
-			duplicates += Number(result.duplicates ?? 0);
-			totalRows = Number(result.totalRows ?? totalRows);
-			for (const row of result.invalid ?? []) {
-				invalid.push({ index: start + Number(row.index), reason: row.reason });
-			}
-		}
-	} catch (error) {
-		await textbeeApiRequest
-			.call(this, 'POST', `/gateway/bulk-jobs/${id}/cancel`)
-			.catch(() => undefined);
-		if (error instanceof InvalidRowsError) {
-			throw new NodeOperationError(this.getNode(), error.message);
-		}
-		throw toNodeApiError(this.getNode(), error);
-	}
-
-	return [{ json: { id, status: 'draft', accepted, duplicates, invalid, totalRows } }];
+	const id = String(this.getNodeParameter('jobId', ''));
+	return items.map((item) => ({ ...item, json: { id, ...item.json } }));
 }

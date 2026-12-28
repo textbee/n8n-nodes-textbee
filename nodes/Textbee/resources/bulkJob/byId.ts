@@ -14,7 +14,7 @@ export const bulkJobIdDescription: INodeProperties[] = [
 		description: 'The ID from Bulk Job Create or Bulk Job Get Many',
 		displayOptions: {
 			show: {
-				operation: ['cancel', 'get', 'pause', 'resume', 'start'],
+				operation: ['addRows', 'cancel', 'get', 'pause', 'resume', 'start'],
 				resource: ['bulkJob'],
 			},
 		},
