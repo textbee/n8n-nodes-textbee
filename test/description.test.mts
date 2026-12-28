@@ -194,6 +194,20 @@ describe('resources', () => {
 		}
 	});
 
+	it('makes a bulk job with one request and takes the recipients in Add Rows', () => {
+		const create = opsFor('bulkJob').find((o) => o.name === 'Create') as {
+			routing?: { output?: unknown };
+		};
+		expect(create.routing?.output).toBeUndefined();
+
+		const shownFor = (name: string) =>
+			node.description.properties
+				.filter((p) => p.name === name && p.displayOptions?.show?.resource?.includes('bulkJob'))
+				.flatMap((p) => p.displayOptions?.show?.operation ?? []);
+		expect(shownFor('rows')).toEqual(['addRows']);
+		expect(shownFor('jobId')).toContain('addRows');
+	});
+
 	it('routes Account Get Usage', () => {
 		expect(routeOf('account', 'Get Usage')).toBe('GET /billing/usage');
 	});

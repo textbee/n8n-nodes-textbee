@@ -49,7 +49,7 @@ Create a **Textbee API** credential:
 | Resource             | Operations                                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------------- |
 | Account              | Get (totals for sent and received SMS, devices, API keys), Get Usage (plan, limits and usage) |
-| Bulk Job             | Create, Add Rows, Start, Get Many, Get, Pause, Resume, Cancel                                           |
+| Bulk Job             | Create, Add Rows, Start, Get Many, Get, Pause, Resume, Cancel                                 |
 | Conversation         | Get Many, Get Unread Count, Mark Read                                                         |
 | Device               | Get Many, Get                                                                                 |
 | Message              | Send, Send Bulk, Get Many, Get, Get Batch                                                     |
@@ -134,15 +134,20 @@ A bulk job sends one text, or a saved template, to a long list. textbee sends in
 1. After **Create**, add a **Code** node that returns one item per part:
 
    ```js
-   const id = $('Create a bulk job').first().json.id;
-   const rows = $('Contacts').all().map(({ json }) => ({ phone: json.phone, vars: { name: json.name, code: json.code } }));
+   const id = $input.first().json.id;
+   const rows = $('Contacts')
+   	.all()
+   	.map(({ json }) => ({ phone: json.phone, vars: { name: json.name, code: json.code } }));
    const parts = [];
-   for (let i = 0; i < rows.length; i += 5000) parts.push({ json: { id, rows: rows.slice(i, i + 5000) } });
+   for (let i = 0; i < rows.length; i += 5000)
+   	parts.push({ json: { id, rows: rows.slice(i, i + 5000) } });
    return parts;
    ```
 
 2. Add **Loop Over Items** with a batch size of 1. Connect its **loop** output to **Add Rows**, with **Bulk Job ID** `{{ $json.id }}` and **Recipients** `{{ $json.rows }}`, and connect **Add Rows** back to **Loop Over Items**.
 3. Connect the **done** output to **Start**, and turn on **Execute Once** on **Start**.
+
+The `index` of an `invalid` row counts from 0 within its part.
 
 A job holds at most the bulk limit of your plan, and never more than 100,000 recipients.
 

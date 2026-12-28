@@ -506,11 +506,11 @@ describe('parseBulkJobRows', () => {
 	});
 });
 
-describe('bulk job create', () => {
+describe('bulk job create and add rows', () => {
 	const JOB_ID = '664a9b8cd0e1f2a3b4c5d6e7';
 	const TEMPLATE_ID = '774a9b8cd0e1f2a3b4c5d6e7';
 
-	function context(parameters: Record<string, unknown>, http?: (options: IHttpRequestOptions) => unknown) {
+	function context(parameters: Record<string, unknown>) {
 		const calls: IHttpRequestOptions[] = [];
 		const ctx = {
 			getNodeParameter: (name: string, fallback?: unknown) =>
@@ -520,7 +520,7 @@ describe('bulk job create', () => {
 			helpers: {
 				httpRequestWithAuthentication: async (_name: string, options: IHttpRequestOptions) => {
 					calls.push(options);
-					return http ? http(options) : {};
+					return {};
 				},
 			},
 		} as unknown as IExecuteSingleFunctions;
@@ -531,7 +531,6 @@ describe('bulk job create', () => {
 		const { ctx } = context({
 			content: 'template',
 			templateId: { mode: 'list', value: TEMPLATE_ID },
-			rows: [{ phone: '+15555550123' }],
 		});
 		const options = await bulkJobCreatePreSend.call(ctx, {
 			url: '/gateway/bulk-jobs',
