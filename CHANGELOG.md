@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 (2026-12-28)
+
+- New Bulk Job operation: Add Rows adds up to 5,000 recipients to a draft. For a longer list, run it once per part with Loop Over Items.
+
+### Changed
+
+- Bulk Job Create now only makes the draft. It has no Recipients field. **Workflows that use Bulk Job Create from 1.5.0 need a change.** Until then, Start stops with "Job has no valid rows" and nothing is sent.
+- To change a 1.5.0 workflow:
+  1. Copy the Recipients value from Create before you update. The field is gone after the update.
+  2. Add a textbee node with Bulk Job Add Rows between Create and Start. Set its Bulk Job ID to `{{ $json.id }}`.
+  3. Paste the value into Recipients there. If it uses `$input` or `$json`, point it at the node that holds your contacts, for example `$('Contacts').all()` in place of `$input.all()`. See [Send a bulk job](README.md#send-a-bulk-job).
+- When adding recipients fails, the draft stays, so you can fix the list and run Add Rows again. A draft not started in 24 hours is deleted.
+
 ## 1.5.0 (2026-12-15)
 
 - New Bulk Job resource: Create makes a draft with one text or saved template and its recipients, with nothing sent. Start, Get Many, Get, Pause, Resume and Cancel follow and control it.

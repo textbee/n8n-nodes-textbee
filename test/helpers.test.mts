@@ -10,6 +10,7 @@ import {
 import {
 	InvalidRowsError,
 	bulkJobAddRowsPostReceive,
+	bulkJobAddRowsPreSend,
 	bulkJobCreatePreSend,
 	parseBulkJobRows,
 } from '../nodes/Textbee/shared/bulkJob';
@@ -492,11 +493,6 @@ describe('parseBulkJobRows', () => {
 		expect(parseBulkJobRows('[{"phone":"+15555550123"}]')).toEqual([{ phone: '+15555550123' }]);
 	});
 
-	it('refuses more than 100,000 recipients', () => {
-		const rows = Array.from({ length: 100_001 }, () => ({ phone: '+15555550123' }));
-		expect(() => parseBulkJobRows(rows)).toThrow('at most 100,000 recipients');
-	});
-
 	it.each([
 		['not json', 'not valid JSON'],
 		['{}', 'must be a JSON array'],
@@ -510,11 +506,11 @@ describe('parseBulkJobRows', () => {
 	});
 });
 
-describe('bulk job create', () => {
+describe('bulk job create and add rows', () => {
 	const JOB_ID = '664a9b8cd0e1f2a3b4c5d6e7';
 	const TEMPLATE_ID = '774a9b8cd0e1f2a3b4c5d6e7';
 
-	function context(parameters: Record<string, unknown>, http?: (options: IHttpRequestOptions) => unknown) {
+	function context(parameters: Record<string, unknown>) {
 		const calls: IHttpRequestOptions[] = [];
 		const ctx = {
 			getNodeParameter: (name: string, fallback?: unknown) =>
@@ -524,7 +520,7 @@ describe('bulk job create', () => {
 			helpers: {
 				httpRequestWithAuthentication: async (_name: string, options: IHttpRequestOptions) => {
 					calls.push(options);
-					return http ? http(options) : {};
+					return {};
 				},
 			},
 		} as unknown as IExecuteSingleFunctions;
@@ -535,7 +531,6 @@ describe('bulk job create', () => {
 		const { ctx } = context({
 			content: 'template',
 			templateId: { mode: 'list', value: TEMPLATE_ID },
-			rows: [{ phone: '+15555550123' }],
 		});
 		const options = await bulkJobCreatePreSend.call(ctx, {
 			url: '/gateway/bulk-jobs',
@@ -544,75 +539,33 @@ describe('bulk job create', () => {
 		expect(options.body).toEqual({ templateId: TEMPLATE_ID, strictVariables: true });
 	});
 
-	it('refuses a bad recipient list before the draft is made', async () => {
-		const { ctx } = context({ content: 'text', rows: '[]' });
-		await expect(bulkJobCreatePreSend.call(ctx, { url: '/gateway/bulk-jobs', body: {} })).rejects.toThrow(
-			'Recipients is empty',
-		);
-	});
-
-	it('adds the rows 5,000 per call and sums the counts', async () => {
-		const rows = Array.from({ length: 5001 }, (_, i) => ({ phone: `+1555555${String(i).padStart(4, '0')}` }));
-		let call = 0;
-		const { ctx, calls } = context({ rows }, () => {
-			call++;
-			return call === 1
-				? { accepted: 4999, duplicates: 1, invalid: [], totalRows: 5000 }
-				: { accepted: 0, duplicates: 0, invalid: [{ index: 0, reason: 'Not a phone number' }], totalRows: 5001 };
+	it('sends the recipients as the body of one request', async () => {
+		const { ctx, calls } = context({
+			jobId: JOB_ID,
+			rows: '[{"phone":15555550123,"vars":{"name":"Ana","code":7}}]',
 		});
-
-		const out = await bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]);
-
-		expect(calls).toHaveLength(2);
-		expect(calls[0]?.url).toBe(`/gateway/bulk-jobs/${JOB_ID}/rows`);
-		expect(calls[0]?.baseURL).toBe('https://api.textbee.dev/api/v1');
-		expect((calls[0]?.body as { rows: unknown[] }).rows).toHaveLength(5000);
-		expect((calls[1]?.body as { rows: unknown[] }).rows).toHaveLength(1);
-		expect(out[0]?.json).toEqual({
-			id: JOB_ID,
-			status: 'draft',
-			accepted: 4999,
-			duplicates: 1,
-			invalid: [{ index: 5000, reason: 'Not a phone number' }],
-			totalRows: 5001,
+		const options = await bulkJobAddRowsPreSend.call(ctx, { url: '/rows', body: {} });
+		expect(options.body).toEqual({
+			rows: [{ phone: '15555550123', vars: { name: 'Ana', code: '7' } }],
 		});
+		expect(calls).toHaveLength(0);
 	});
 
-	it('cancels the draft when Recipients fails to read again', async () => {
-		const { ctx, calls } = context({ rows: 'not json' }, () => ({
-			data: { id: JOB_ID, status: 'cancelled' },
-		}));
+	it('refuses a bad or too long recipient list before the request', async () => {
+		const row = { phone: '+15555550123' };
+		const run = (rows: unknown) =>
+			bulkJobAddRowsPreSend.call(context({ rows }).ctx, { url: '/rows', body: {} });
 
-		await expect(
-			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
-		).rejects.toThrow('Recipients is not valid JSON');
-		expect(calls.map((c) => c.url)).toEqual([`/gateway/bulk-jobs/${JOB_ID}/cancel`]);
+		await expect(run('[]')).rejects.toThrow('Recipients is empty');
+		await expect(run(Array(5001).fill(row))).rejects.toThrow('at most 5,000 entries per run');
+		await expect(run(Array(5000).fill(row))).resolves.toBeTruthy();
 	});
 
-	it('cancels the draft when the Recipients expression throws', async () => {
-		const { ctx, calls } = context({}, () => ({ data: { id: JOB_ID, status: 'cancelled' } }));
-		(ctx as unknown as { getNodeParameter: () => never }).getNodeParameter = () => {
-			throw new Error('expression failed');
-		};
-
-		await expect(
-			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
-		).rejects.toThrow();
-		expect(calls.map((c) => c.url)).toEqual([`/gateway/bulk-jobs/${JOB_ID}/cancel`]);
-	});
-
-	it('cancels the draft when adding rows fails', async () => {
-		const { ctx, calls } = context({ rows: [{ phone: '+15555550123' }] }, (options) => {
-			if (String(options.url).endsWith('/rows')) throw new Error('limit reached');
-			return { data: { id: JOB_ID, status: 'cancelled' } };
-		});
-
-		await expect(
-			bulkJobAddRowsPostReceive.call(ctx, [{ json: { id: JOB_ID, status: 'draft' } }]),
-		).rejects.toThrow();
-		expect(calls.map((c) => c.url)).toEqual([
-			`/gateway/bulk-jobs/${JOB_ID}/rows`,
-			`/gateway/bulk-jobs/${JOB_ID}/cancel`,
-		]);
+	it('puts the job id on the Add Rows output without another request', async () => {
+		const { ctx, calls } = context({ jobId: JOB_ID });
+		const result = { accepted: 1, duplicates: 0, invalid: [], totalRows: 1 };
+		const out = await bulkJobAddRowsPostReceive.call(ctx, [{ json: result }]);
+		expect(out).toEqual([{ json: { id: JOB_ID, ...result } }]);
+		expect(calls).toHaveLength(0);
 	});
 });

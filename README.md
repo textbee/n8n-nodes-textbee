@@ -49,7 +49,7 @@ Create a **Textbee API** credential:
 | Resource             | Operations                                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------------- |
 | Account              | Get (totals for sent and received SMS, devices, API keys), Get Usage (plan, limits and usage) |
-| Bulk Job             | Create, Start, Get Many, Get, Pause, Resume, Cancel                                           |
+| Bulk Job             | Create, Add Rows, Start, Get Many, Get, Pause, Resume, Cancel                                 |
 | Conversation         | Get Many, Get Unread Count, Mark Read                                                         |
 | Device               | Get Many, Get                                                                                 |
 | Message              | Send, Send Bulk, Get Many, Get, Get Batch                                                     |
@@ -117,18 +117,39 @@ To save, change or delete templates from a workflow, use **Template** with **Cre
 
 A bulk job sends one text, or a saved template, to a long list. textbee sends in paced waves, and you can pause, resume or cancel it.
 
-1. Add a **textbee** node with Resource **Bulk Job** and Operation **Create**. In the node settings, turn on **Execute Once**, so one job holds every input item.
-2. Set **Content** to **Message Text** and write the text, for example `Hi {{ name | there }}, your code is {{ code }}`, or pick a **Saved Template**.
-3. Set **Recipients** to an expression that builds the list from your items:
+1. Add a **textbee** node with Resource **Bulk Job** and Operation **Create**. In the node settings, turn on **Execute Once**, so you get one job and not one per input item.
+2. Set **Content** to **Message Text** and write the text, for example `Hi {{ name | there }}, your code is {{ code }}`, or pick a **Saved Template**. The output has the job `id`.
+3. Add a second **textbee** node with Operation **Add Rows** and **Bulk Job ID** `{{ $json.id }}`. Set **Recipients** to an expression that builds the list from the node that holds your contacts, here named `Contacts`:
 
    ```
-   {{ $input.all().map(item => ({ phone: item.json.phone, vars: { name: item.json.name, code: item.json.code } })) }}
+   {{ $('Contacts').all().map(item => ({ phone: item.json.phone, vars: { name: item.json.name, code: item.json.code } })) }}
    ```
 
-   A job holds at most the bulk limit of your plan, and never more than 100,000 recipients.
+   The output has the job `id`, the `accepted` count, `duplicates`, and each `invalid` row with its reason. Nothing is sent yet. A draft not started in 24 hours is deleted.
 
-4. Run it. The output has the job `id`, the `accepted` count, `duplicates`, and each `invalid` row with its reason. Nothing is sent yet. A draft not started in 24 hours is deleted.
-5. Add a second **textbee** node with Operation **Start** and **Bulk Job ID** `{{ $json.id }}`. Each valid recipient counts as one message against your plan.
+4. Add a third **textbee** node with Operation **Start** and **Bulk Job ID** `{{ $json.id }}`. Each valid recipient counts as one message against your plan.
+
+**More than 5,000 recipients:** Add Rows takes up to 5,000 per run, and a job takes one Add Rows call at a time.
+
+1. After **Create**, add a **Code** node that returns one item per part:
+
+   ```js
+   const id = $input.first().json.id;
+   const rows = $('Contacts')
+   	.all()
+   	.map(({ json }) => ({ phone: json.phone, vars: { name: json.name, code: json.code } }));
+   const parts = [];
+   for (let i = 0; i < rows.length; i += 5000)
+   	parts.push({ json: { id, rows: rows.slice(i, i + 5000) } });
+   return parts;
+   ```
+
+2. Add **Loop Over Items** with a batch size of 1. Connect its **loop** output to **Add Rows**, with **Bulk Job ID** `{{ $json.id }}` and **Recipients** `{{ $json.rows }}`, and connect **Add Rows** back to **Loop Over Items**.
+3. Connect the **done** output to **Start**, and turn on **Execute Once** on **Start**.
+
+The `index` of an `invalid` row counts from 0 within its part.
+
+A job holds at most the bulk limit of your plan, and never more than 100,000 recipients.
 
 Use **Get** to follow the counts, and **Pause**, **Resume** or **Cancel** to control the job. Cancelled messages are not sent or counted. Under **Options**, **Strict Variables** makes a recipient with no value for a variable without a default invalid.
 

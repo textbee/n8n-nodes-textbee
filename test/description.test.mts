@@ -184,11 +184,28 @@ describe('resources', () => {
 		expect(routeOf('bulkJob', 'Create')).toBe('POST /gateway/bulk-jobs');
 		expect(routeOf('bulkJob', 'Get Many')).toBe('GET /gateway/bulk-jobs');
 		expect(routeOf('bulkJob', 'Get')).toBe('GET =/gateway/bulk-jobs/{{$parameter.jobId}}');
+		expect(routeOf('bulkJob', 'Add Rows')).toBe(
+			'POST =/gateway/bulk-jobs/{{$parameter.jobId}}/rows',
+		);
 		for (const action of ['Start', 'Pause', 'Resume', 'Cancel']) {
 			expect(routeOf('bulkJob', action)).toBe(
 				`POST =/gateway/bulk-jobs/{{$parameter.jobId}}/${action.toLowerCase()}`,
 			);
 		}
+	});
+
+	it('makes a bulk job with one request and takes the recipients in Add Rows', () => {
+		const create = opsFor('bulkJob').find((o) => o.name === 'Create') as {
+			routing?: { output?: unknown };
+		};
+		expect(create.routing?.output).toBeUndefined();
+
+		const shownFor = (name: string) =>
+			node.description.properties
+				.filter((p) => p.name === name && p.displayOptions?.show?.resource?.includes('bulkJob'))
+				.flatMap((p) => p.displayOptions?.show?.operation ?? []);
+		expect(shownFor('rows')).toEqual(['addRows']);
+		expect(shownFor('jobId')).toContain('addRows');
 	});
 
 	it('routes Account Get Usage', () => {

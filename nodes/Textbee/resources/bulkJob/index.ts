@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { bulkJobAddRowsDescription, bulkJobAddRowsRouting } from './addRows';
 import {
 	bulkJobActionRouting,
 	bulkJobGetRouting,
@@ -24,6 +25,13 @@ export const bulkJobDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Add Rows',
+				value: 'addRows',
+				action: 'Add rows to a bulk job',
+				description: 'Add up to 5,000 recipients to a draft. Nothing is sent yet.',
+				routing: bulkJobAddRowsRouting,
+			},
+			{
 				name: 'Cancel',
 				value: 'cancel',
 				action: 'Cancel a bulk job',
@@ -36,7 +44,7 @@ export const bulkJobDescription: INodeProperties[] = [
 				value: 'create',
 				action: 'Create a bulk job',
 				description:
-					'Make a draft with one text or template and its recipients. Nothing is sent yet.',
+					'Make an empty draft with one text or template. Nothing is sent yet.',
 				routing: bulkJobCreateRouting,
 			},
 			{
@@ -81,4 +89,5 @@ export const bulkJobDescription: INodeProperties[] = [
 	...bulkJobCreateDescription,
 	...bulkJobGetManyDescription,
 	...bulkJobIdDescription,
+	...bulkJobAddRowsDescription,
 ];

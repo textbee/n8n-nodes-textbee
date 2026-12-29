@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-import { bulkJobAddRowsPostReceive, bulkJobCreatePreSend } from '../../shared/bulkJob';
+import { bulkJobCreatePreSend } from '../../shared/bulkJob';
 import { requireObjectIds } from '../../shared/validation';
 import {
 	deviceIdProperty,
@@ -16,7 +16,7 @@ const showOnlyForBulkJobCreate = {
 export const bulkJobCreateDescription: INodeProperties[] = [
 	{
 		displayName:
-			'This makes a draft and adds the recipients. Nothing is sent until Bulk Job Start. A draft not started in 24 hours is deleted. The node runs once per input item, so to put every item in one job, turn on Execute Once in the node settings and build Recipients from all items.',
+			'This makes an empty draft. Add the recipients with Bulk Job Add Rows, then send with Bulk Job Start. A draft not started in 24 hours is deleted. The node runs once per input item, so to make one job, turn on Execute Once in the node settings.',
 		name: 'bulkJobCreateNotice',
 		type: 'notice',
 		default: '',
@@ -78,18 +78,6 @@ export const bulkJobCreateDescription: INodeProperties[] = [
 				...showOnlyForBulkJobCreate,
 				content: ['template'],
 			},
-		},
-	},
-	{
-		displayName: 'Recipients',
-		name: 'rows',
-		type: 'json',
-		default: '[\n  { "phone": "+15555550123", "vars": { "name": "Ana" } }\n]',
-		required: true,
-		description:
-			'A JSON array of { "phone", "vars" }, up to the bulk limit of your plan, and never more than 100,000. vars holds the values for the variables in the text, by name. Build it from earlier items with an expression; the README has an example.',
-		displayOptions: {
-			show: showOnlyForBulkJobCreate,
 		},
 	},
 	{
@@ -184,8 +172,5 @@ export const bulkJobCreateRouting = {
 	request: {
 		method: 'POST' as const,
 		url: '/gateway/bulk-jobs',
-	},
-	output: {
-		postReceive: [bulkJobAddRowsPostReceive],
 	},
 };
