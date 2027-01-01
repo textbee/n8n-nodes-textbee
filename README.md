@@ -13,24 +13,38 @@ The textbee node can also be used as a tool by the n8n AI Agent.
 
 ## Installation
 
-### Self-hosted n8n
+### From the nodes panel (n8n Cloud and self-hosted)
+
+n8n has verified the nodes, so an instance owner or admin can install them from the editor:
+
+1. Open a workflow and open the nodes panel (select **+** or press **N**).
+2. Search for `textbee`.
+3. Select textbee under **More from the community**.
+4. Select **Install**.
+
+After that, every member of the instance can use the nodes. If textbee is not in the results, check that verified community nodes are on for your instance. See [Install verified community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes) in the n8n docs.
+
+### By package name (self-hosted n8n)
+
+Use this method to install a specific version from npm. On n8n 3.0 and later, first set `N8N_UNVERIFIED_PACKAGES_ENABLED=true`. Without it, the **Community Nodes** settings page has no **Install** button.
 
 1. Go to **Settings > Community Nodes**.
 2. Select **Install**.
-3. Enter `@textbee/n8n-nodes-textbee`.
+3. Enter `@textbee/n8n-nodes-textbee` for the latest version. For a specific version, add it at the end, for example `@textbee/n8n-nodes-textbee@1.6.0`.
 4. Agree to the risks and install.
 
-Or install it from the environment when n8n starts. The value is a JSON array:
+Or install it from the environment when n8n starts (n8n 2.21.0 or later). The list is a JSON array:
 
 ```bash
+N8N_COMMUNITY_PACKAGES_MANAGED_BY_ENV=true
 N8N_COMMUNITY_PACKAGES='[{"name":"@textbee/n8n-nodes-textbee"}]'
 ```
 
-Restart n8n after you set it. See [installing with environment variables](https://docs.n8n.io/integrations/community-nodes/installation-and-management/environment-variable-installation/) in the n8n docs.
+List every community package you use. n8n uninstalls the packages that are not in the list. While this is on, you cannot install, update or remove packages in the n8n editor.
 
-### n8n Cloud
+To pin a version, add a `version` field next to `name`. On n8n 3.0 and later, a version that n8n has not verified also needs a `checksum` field or `N8N_UNVERIFIED_PACKAGES_ENABLED=true`.
 
-The nodes are in review for n8n verification. After approval you can add them from the nodes panel in n8n Cloud.
+Restart n8n after you set the variables. See [installing with environment variables](https://docs.n8n.io/integrations/community-nodes/installation-and-management/environment-variable-installation/) in the n8n docs.
 
 ## Credentials
 
