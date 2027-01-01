@@ -26,11 +26,11 @@ After that, every member of the instance can use the nodes. If textbee is not in
 
 ### By package name (self-hosted n8n)
 
-Use this method to install a specific version from npm. On n8n 3.0 and later, first set `N8N_UNVERIFIED_PACKAGES_ENABLED=true`. Without it, n8n installs verified nodes from the nodes panel only.
+Use this method to install a specific version from npm. On n8n 3.0 and later, first set `N8N_UNVERIFIED_PACKAGES_ENABLED=true`. Without it, the **Community Nodes** settings page has no **Install** button.
 
 1. Go to **Settings > Community Nodes**.
 2. Select **Install**.
-3. Enter `@textbee/n8n-nodes-textbee`.
+3. Enter `@textbee/n8n-nodes-textbee` for the latest version. For a specific version, add it at the end, for example `@textbee/n8n-nodes-textbee@1.6.0`.
 4. Agree to the risks and install.
 
 Or install it from the environment when n8n starts (n8n 2.21.0 or later). The list is a JSON array:
@@ -40,7 +40,9 @@ N8N_COMMUNITY_PACKAGES_MANAGED_BY_ENV=true
 N8N_COMMUNITY_PACKAGES='[{"name":"@textbee/n8n-nodes-textbee"}]'
 ```
 
-List every community package you use. n8n uninstalls the packages that are not in the list.
+List every community package you use. n8n uninstalls the packages that are not in the list. While this is on, you cannot install, update or remove packages in the n8n editor.
+
+To pin a version, add a `version` field next to `name`. On n8n 3.0 and later, a version that n8n has not verified also needs a `checksum` field or `N8N_UNVERIFIED_PACKAGES_ENABLED=true`.
 
 Restart n8n after you set the variables. See [installing with environment variables](https://docs.n8n.io/integrations/community-nodes/installation-and-management/environment-variable-installation/) in the n8n docs.
 
